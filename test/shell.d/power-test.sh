@@ -25,7 +25,7 @@ assertEqual(power.batteryFraction({ isPresent: true, percentage: Infinity }), 0,
 assertEqual(power.batteryFraction({ isPresent: true, percentage: -0.5 }), 0, 'power clamps negative battery percentages')
 assertEqual(power.batteryFraction({ isPresent: true, percentage: '0.75' }), 0.75, 'power handles numeric percentages from device bindings')
 assert(power.batteryIcon({ isPresent: true, percentage: NaN, state: states.Discharging }, true, states).length > 0, 'power retains a battery icon for invalid percentage readings')
-assertEqual(power.modeLabel({ isPresent: true, percentage: NaN, state: states.Charging }, false, states), 'Charging', 'power does not mistake NaN charge for a full battery')
+assertEqual(power.modeLabel({ isPresent: true, percentage: NaN, state: states.Charging }, false, states, undefined, false), 'Charging', 'power does not mistake NaN charge for a full battery')
 
 
 assert(power.chargeThresholdActive({ isPresent: true, percentage: 0.8, state: states.PendingCharge }, false, states), 'power detects threshold by pending charge state')
