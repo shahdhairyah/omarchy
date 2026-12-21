@@ -67,7 +67,13 @@ function chargeThresholdActive(device, onBattery, states, rateFresh, limitState)
   if (rateFresh === false) return false
   if (limitState === "off" || limitState === "once") return false
 
-  return Number(d.changeRate || 0) <= 0.2 || Number(d.timeToFull || 0) >= 8 * 60 * 60
+  // An absent or non-finite charge rate is not evidence of a stalled charge.
+  // Some devices expose no charge rate at all before their first reading.
+  var rate = Number(d.changeRate)
+  var time = Number(d.timeToFull)
+  var validRate = d.changeRate !== undefined && d.changeRate !== null && isFinite(rate)
+  var validTime = d.timeToFull !== undefined && d.timeToFull !== null && isFinite(time)
+  return (validRate && rate >= 0 && rate <= 0.2) || (validTime && time >= 8 * 60 * 60)
 }
 
 function batteryIcon(device, onBattery, states, rateFresh, limitState) {
