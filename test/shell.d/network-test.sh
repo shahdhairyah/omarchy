@@ -178,6 +178,26 @@ assertDeepEqual(
   'network computes throughput deltas'
 )
 
+const prevTraffic = { prevIface: 'wlan0', prevRxBytes: 100, prevTxBytes: 50, prevSampleTime: 10 }
+const invalidTraffic = network.throughputState(prevTraffic, { iface: 'wlan0', rx_bytes: 'unavailable', tx_bytes: '90' }, 12)
+assertEqual(invalidTraffic.downloadRate, 0, 'network uses zero download speed for invalid byte counters')
+assertEqual(invalidTraffic.uploadRate, 0, 'network does not display a partial rate after a failed probe')
+assertEqual(invalidTraffic.prevSampleTime, 0, 'network discards an invalid throughput sample as a baseline')
+assertDeepEqual(
+  network.throughputState(invalidTraffic, { iface: 'wlan0', rx_bytes: '400', tx_bytes: '120' }, 14),
+  { prevIface: 'wlan0', prevRxBytes: 400, prevTxBytes: 120, prevSampleTime: 14, downloadRate: 0, uploadRate: 0 },
+  'network seeds a fresh baseline when counters recover'
+)
+assertDeepEqual(
+  network.throughputState(prevTraffic, { iface: 'wlan0', rx_bytes: '10', tx_bytes: '8' }, 12),
+  { prevIface: 'wlan0', prevRxBytes: 10, prevTxBytes: 8, prevSampleTime: 12, downloadRate: 0, uploadRate: 0 },
+  'network resets rates after the interface byte counters restart'
+)
+assertEqual(network.throughputState(prevTraffic, { iface: 'wlan0', rx_bytes: '300', tx_bytes: '90' }, 8).downloadRate, 0,
+  'network does not retain stale speed when the sample clock moves backward')
+assertEqual(network.throughputState(prevTraffic, { iface: 'wlan0', rx_bytes: 'Infinity', tx_bytes: '90' }, 12).downloadRate, 0,
+  'network rejects non-finite byte counters')
+
 let ping = network.pingLatencyState(
   { pingIface: '', routerPingSamples: [], internetPingSamples: [] },
   { iface: 'wlan0', router_ping_ms: '2.0', internet_ping_ms: '20.0' },
