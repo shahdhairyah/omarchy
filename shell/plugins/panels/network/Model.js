@@ -195,36 +195,44 @@ function throughputState(previous, next, now) {
   var prev = previous || {}
   var sample = next || {}
   var iface = sample.iface || ""
-  var rx = parseFloat(sample.rx_bytes || "0")
-  var tx = parseFloat(sample.tx_bytes || "0")
+  // A failed probe must never put NaN in the bar or poison the next delta.
+  var rx = Number(sample.rx_bytes)
+  var tx = Number(sample.tx_bytes)
+  var time = Number(now)
   var previousTime = Number(prev.prevSampleTime || 0)
+  var previousRx = Number(prev.prevRxBytes)
+  var previousTx = Number(prev.prevTxBytes)
 
-  if (iface !== (prev.prevIface || "") || previousTime === 0) {
+  function idle(sampleTime) {
     return {
       prevIface: iface,
-      prevRxBytes: rx,
-      prevTxBytes: tx,
-      prevSampleTime: now,
+      prevRxBytes: isFinite(rx) && rx >= 0 ? rx : 0,
+      prevTxBytes: isFinite(tx) && tx >= 0 ? tx : 0,
+      prevSampleTime: sampleTime,
       downloadRate: 0,
       uploadRate: 0
     }
   }
 
-  var downloadRate = Number(prev.downloadRate || 0)
-  var uploadRate = Number(prev.uploadRate || 0)
-  var dt = now - previousTime
-  if (dt > 0) {
-    downloadRate = Math.max(0, (rx - Number(prev.prevRxBytes || 0)) / dt)
-    uploadRate = Math.max(0, (tx - Number(prev.prevTxBytes || 0)) / dt)
-  }
+  // Missing, malformed, or reset counters need a fresh baseline, not a
+  // delta against the last valid probe. Counter wraps can reset too.
+  if (!isFinite(rx) || !isFinite(tx) || rx < 0 || tx < 0
+      || !isFinite(time) || time <= 0)
+    return idle(0)
 
+  if (iface !== (prev.prevIface || "") || previousTime <= 0
+      || !isFinite(previousTime) || !isFinite(previousRx) || !isFinite(previousTx)
+      || rx < previousRx || tx < previousTx || time <= previousTime)
+    return idle(time)
+
+  var dt = time - previousTime
   return {
     prevIface: iface,
     prevRxBytes: rx,
     prevTxBytes: tx,
-    prevSampleTime: now,
-    downloadRate: downloadRate,
-    uploadRate: uploadRate
+    prevSampleTime: time,
+    downloadRate: Math.max(0, (rx - previousRx) / dt),
+    uploadRate: Math.max(0, (tx - previousTx) / dt)
   }
 }
 
